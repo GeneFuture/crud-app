@@ -2,19 +2,19 @@ import { AxiosError } from 'axios'
 import {
   API_DELAY_MS,
   API_JITTER_MS,
-  STORAGE_KEY_TODOS,
+  STORAGE_KEY_TASKS,
 } from '../lib/constants.js'
 import { generateId } from '../lib/id.js'
+import { MOCK_TASKS } from '../data/mockTasks.js'
 import {
-  createTodoSchema,
+  createTaskSchema,
   formatZodIssues,
-  replaceTodoSchema,
-  todoSchema,
-  updateTodoSchema,
-} from '../schemas/todoSchema.js'
+  taskSchema,
+  updateTaskSchema,
+} from '../schemas/taskSchema.js'
 import { HTTP_STATUS } from './errors.js'
 
-const TODO_ROUTE_PATTERN = /^\/api\/todos(?:\/([^/]+))?$/
+const TASK_ROUTE_PATTERN = /^\/api\/tasks(?:\/([^/]+))?$/
 
 function sleep(ms) {
   return new Promise((resolve) => {
@@ -22,21 +22,25 @@ function sleep(ms) {
   })
 }
 
-function loadTodos(storage) {
+function loadTasks(storage) {
   try {
-    const raw = storage.getItem(STORAGE_KEY_TODOS)
-    if (!raw) {
-      return []
+    const raw = storage.getItem(STORAGE_KEY_TASKS)
+    if (raw === null) {
+      // Never initialized — seed with mock data and persist.
+      const seed = MOCK_TASKS.map((task) => ({ ...task }))
+      storage.setItem(STORAGE_KEY_TASKS, JSON.stringify(seed))
+      return seed
     }
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
   } catch {
+    // Corrupted JSON — recover with empty list.
     return []
   }
 }
 
-function saveTodos(storage, todos) {
-  storage.setItem(STORAGE_KEY_TODOS, JSON.stringify(todos))
+function saveTasks(storage, tasks) {
+  storage.setItem(STORAGE_KEY_TASKS, JSON.stringify(tasks))
 }
 
 function errorBody(status, message, details = []) {
@@ -84,7 +88,7 @@ function defaultValidateStatus(status) {
 }
 
 /**
- * Creates a custom axios adapter that simulates a REST backend for todos.
+ * Creates a custom axios adapter that simulates a REST backend for tasks.
  *
  * Every dependency (storage, delay, clock) is injectable so tests can run
  * deterministically without timers or a real localStorage.
@@ -122,34 +126,33 @@ export function createMockAdapter({
     }
   }
 
-  function findTodo(todos, id) {
-    return todos.find((todo) => todo.id === id)
+  function findTask(tasks, id) {
+    return tasks.find((task) => task.id === id)
   }
 
   function handleList() {
-    const todos = loadTodos(storage)
+    const tasks = loadTasks(storage)
     return {
       status: HTTP_STATUS.OK,
       statusText: 'OK',
-      data: { data: todos, meta: { total: todos.length } },
+      data: { data: tasks, meta: { total: tasks.length } },
     }
   }
 
   function handleCreate(body) {
-    const result = createTodoSchema.safeParse(body)
+    const result = createTaskSchema.safeParse(body)
     if (!result.success) {
       return validationFailure(result)
     }
-    const timestamp = now()
     const candidate = {
       id: generateId(),
+      title: result.data.title,
       completed: false,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      ...result.data,
+      createdAt: now(),
     }
-    const entity = todoSchema.parse(candidate)
-    saveTodos(storage, [...loadTodos(storage), entity])
+    const entity = taskSchema.parse(candidate)
+    const tasks = loadTasks(storage)
+    saveTasks(storage, [...tasks, entity])
     return {
       status: HTTP_STATUS.CREATED,
       statusText: 'Created',
@@ -157,54 +160,30 @@ export function createMockAdapter({
     }
   }
 
-  function handleGetOne(id) {
-    const todo = findTodo(loadTodos(storage), id)
-    if (!todo) {
-      return notFound('Todo not found')
-    }
-    return { status: HTTP_STATUS.OK, statusText: 'OK', data: { data: todo } }
-  }
-
-  function handleReplace(id, body) {
-    const result = replaceTodoSchema.safeParse(body)
-    if (!result.success) {
-      return validationFailure(result)
-    }
-    const todos = loadTodos(storage)
-    const existing = findTodo(todos, id)
-    if (!existing) {
-      return notFound('Todo not found')
-    }
-    const candidate = { ...existing, ...result.data, updatedAt: now() }
-    const entity = todoSchema.parse(candidate)
-    saveTodos(storage, todos.map((todo) => (todo.id === id ? entity : todo)))
-    return { status: HTTP_STATUS.OK, statusText: 'OK', data: { data: entity } }
-  }
-
   function handlePatch(id, body) {
-    const result = updateTodoSchema.safeParse(body)
+    const result = updateTaskSchema.safeParse(body)
     if (!result.success) {
       return validationFailure(result)
     }
-    const todos = loadTodos(storage)
-    const existing = findTodo(todos, id)
+    const tasks = loadTasks(storage)
+    const existing = findTask(tasks, id)
     if (!existing) {
-      return notFound('Todo not found')
+      return notFound('Task not found')
     }
-    const candidate = { ...existing, ...result.data, updatedAt: now() }
-    const entity = todoSchema.parse(candidate)
-    saveTodos(storage, todos.map((todo) => (todo.id === id ? entity : todo)))
+    const candidate = { ...existing, ...result.data }
+    const entity = taskSchema.parse(candidate)
+    saveTasks(storage, tasks.map((task) => (task.id === id ? entity : task)))
     return { status: HTTP_STATUS.OK, statusText: 'OK', data: { data: entity } }
   }
 
   function handleDelete(id) {
-    const todos = loadTodos(storage)
-    if (!findTodo(todos, id)) {
-      return notFound('Todo not found')
+    const tasks = loadTasks(storage)
+    if (!findTask(tasks, id)) {
+      return notFound('Task not found')
     }
-    saveTodos(
+    saveTasks(
       storage,
-      todos.filter((todo) => todo.id !== id),
+      tasks.filter((task) => task.id !== id),
     )
     return { status: HTTP_STATUS.NO_CONTENT, statusText: 'No Content', data: '' }
   }
@@ -215,7 +194,7 @@ export function createMockAdapter({
     }
 
     const method = (config.method ?? 'get').toUpperCase()
-    const match = TODO_ROUTE_PATTERN.exec(resolvePath(config))
+    const match = TASK_ROUTE_PATTERN.exec(resolvePath(config))
 
     let outcome
     if (!match) {
@@ -226,9 +205,7 @@ export function createMockAdapter({
       if (id === undefined) {
         if (method === 'GET') outcome = handleList()
         else if (method === 'POST') outcome = handleCreate(body)
-      } else if (method === 'GET') outcome = handleGetOne(id)
-      else if (method === 'PUT') outcome = handleReplace(id, body)
-      else if (method === 'PATCH') outcome = handlePatch(id, body)
+      } else if (method === 'PATCH') outcome = handlePatch(id, body)
       else if (method === 'DELETE') outcome = handleDelete(id)
 
       if (!outcome) {

@@ -1,0 +1,218 @@
+/* App shell and task surface styling. */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-header);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.app-header h1 {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-sm) var(--space-lg);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg) var(--space-2xl);
+}
+
+.app-footer {
+  padding: var(--space-lg);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Add-task form */
+
+.task-form {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.task-form__row {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+}
+
+.task-form__row .input {
+  flex: 1;
+}
+
+/* Toolbar: search + clear completed */
+
+.task-toolbar {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  margin-bottom: var(--space-md);
+}
+
+.task-toolbar .search-bar {
+  flex: 1;
+}
+
+/* Task list */
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow var(--duration-normal) var(--ease-apple),
+    transform var(--duration-normal) var(--ease-apple),
+    opacity var(--duration-normal) var(--ease-apple);
+}
+
+.task-item:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.task-item--completed {
+  opacity: 0.62;
+}
+
+.task-item--completed .task-item__title {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Circular checkbox, Reminders-style */
+
+.task-item input[type='checkbox'] {
+  position: relative;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 50%;
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-apple),
+    border-color var(--duration-fast) var(--ease-apple);
+}
+
+.task-item input[type='checkbox']:hover {
+  border-color: var(--color-accent);
+}
+
+.task-item input[type='checkbox']:checked {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+}
+
+.task-item input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 10px;
+  height: 5px;
+  border-left: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: translate(-50%, -58%) rotate(-45deg);
+}
+
+.task-item input[type='checkbox']:focus-visible {
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.task-item__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.task-item__date {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.task-item__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2xs);
+}
+
+.task-item__actions .btn {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Inline edit row */
+
+.task-item__edit-row {
+  display: flex;
+  flex: 1;
+  gap: var(--space-xs);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.task-item__edit-row .input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.task-item__edit-row .field-error {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+@media (max-width: 480px) {
+  .app-main {
+    padding: var(--space-lg) var(--space-md) var(--space-2xl);
+  }
+
+  .task-item {
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .task-item__date {
+    display: none;
+  }
+}
